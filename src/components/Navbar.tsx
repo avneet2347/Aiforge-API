@@ -94,11 +94,11 @@ const Navbar = () => {
             </Link>
           ))}
           <Link
-            to="/dashboard"
+            to={user ? "/dashboard" : "/auth"}
             onClick={() => setOpen(false)}
             className="block mt-2 px-4 py-2 text-sm font-medium text-center rounded-lg bg-primary text-primary-foreground"
           >
-            Launch Dashboard
+            {user ? "Dashboard" : "Get Started"}
           </Link>
         </motion.div>
       )}
