@@ -2,6 +2,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Zap, Menu, X } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
 
 const navLinks = [
   { label: "Features", href: "/#features" },
@@ -12,6 +13,7 @@ const navLinks = [
 const Navbar = () => {
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const { user } = useAuth();
 
   return (
     <motion.header
@@ -42,12 +44,29 @@ const Navbar = () => {
         </nav>
 
         <div className="hidden md:flex items-center gap-3">
-          <Link
-            to="/dashboard"
-            className="px-4 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors glow-primary"
-          >
-            Launch Dashboard
-          </Link>
+          {user ? (
+            <Link
+              to="/dashboard"
+              className="px-4 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors glow-primary"
+            >
+              Dashboard
+            </Link>
+          ) : (
+            <>
+              <Link
+                to="/auth"
+                className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Sign In
+              </Link>
+              <Link
+                to="/auth"
+                className="px-4 py-2 text-sm font-medium rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors glow-primary"
+              >
+                Get Started
+              </Link>
+            </>
+          )}
         </div>
 
         <button
@@ -75,11 +94,11 @@ const Navbar = () => {
             </Link>
           ))}
           <Link
-            to="/dashboard"
+            to={user ? "/dashboard" : "/auth"}
             onClick={() => setOpen(false)}
             className="block mt-2 px-4 py-2 text-sm font-medium text-center rounded-lg bg-primary text-primary-foreground"
           >
-            Launch Dashboard
+            {user ? "Dashboard" : "Get Started"}
           </Link>
         </motion.div>
       )}
