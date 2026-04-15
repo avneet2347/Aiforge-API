@@ -124,6 +124,7 @@ serve(async (req) => {
     }
 
     const data = await response.json();
+    console.log("AI response:", JSON.stringify(data).slice(0, 2000));
     let result;
 
     // Extract from tool call
@@ -132,12 +133,15 @@ serve(async (req) => {
       try {
         const parsed = JSON.parse(toolCall.function.arguments);
         result = parsed.result || parsed;
+        console.log("Extracted from tool call");
       } catch {
         result = { raw: toolCall.function.arguments };
+        console.log("Failed to parse tool call args");
       }
     } else {
       // Fallback: parse content
       const content = data.choices?.[0]?.message?.content || "";
+      console.log("No tool call, content length:", content.length);
       try {
         result = JSON.parse(content.replace(/```json?\n?/g, "").replace(/```/g, "").trim());
       } catch {
