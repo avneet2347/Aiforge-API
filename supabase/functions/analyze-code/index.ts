@@ -6,41 +6,178 @@ const corsHeaders = {
 };
 
 const systemPrompts: Record<string, string> = {
-  docs: `You are an API documentation expert. Analyze the provided code and generate comprehensive API documentation.
-Return a JSON object with:
-- "endpoints": array of { "method": "GET|POST|PUT|DELETE", "path": string, "description": string, "params": array of { "name": string, "type": string, "required": boolean }, "response": string }
-- "summary": string (brief overview)
-- "openapi_snippet": string (a sample OpenAPI YAML snippet for the first 3 endpoints)`,
+  docs: `You are an API documentation expert. Analyze the provided code and generate comprehensive API documentation. Identify ALL endpoints including their HTTP methods, paths, descriptions, parameters, and response types. Also generate a brief OpenAPI YAML snippet.`,
+  tests: `You are a test generation expert. Analyze the provided code and generate test cases covering unit tests, integration tests, and contract tests. Identify edge cases and estimate coverage.`,
+  mock: `You are a mock server expert. Analyze the provided code and generate mock server configuration with realistic mock responses for each endpoint.`,
+  security: `You are an API security expert. Analyze the provided code for security vulnerabilities including auth issues, injection risks, rate limiting, and input validation problems. Give a security score.`,
+  breaking: `You are an API versioning expert. Analyze the provided code and identify potential breaking changes, removed fields, type changes, and new required parameters.`,
+  perf: `You are an API performance expert. Analyze the provided code for performance issues including slow queries, missing caching, N+1 problems, and large payload sizes. Give a performance score.`,
+};
 
-  tests: `You are a test generation expert. Analyze the provided code and generate test cases.
-Return a JSON object with:
-- "tests": array of { "name": string, "type": "unit|integration|contract", "description": string, "code": string }
-- "coverage_estimate": string (estimated coverage percentage)
-- "edge_cases": array of strings describing edge cases found`,
-
-  mock: `You are a mock server expert. Analyze the provided code and generate mock server configuration.
-Return a JSON object with:
-- "endpoints": array of { "method": string, "path": string, "mock_response": any, "status": number }
-- "setup_code": string (Express.js mock server setup code)
-- "summary": string`,
-
-  security: `You are an API security expert. Analyze the provided code for security vulnerabilities.
-Return a JSON object with:
-- "vulnerabilities": array of { "severity": "critical|high|medium|low", "type": string, "description": string, "location": string, "fix": string }
-- "score": number (0-100 security score)
-- "recommendations": array of strings`,
-
-  breaking: `You are an API versioning expert. Analyze the provided code for potential breaking changes.
-Return a JSON object with:
-- "changes": array of { "type": "removed|modified|added", "breaking": boolean, "description": string, "impact": string }
-- "summary": string
-- "migration_guide": string`,
-
-  perf: `You are an API performance expert. Analyze the provided code for performance issues.
-Return a JSON object with:
-- "issues": array of { "severity": "critical|high|medium|low", "description": string, "location": string, "suggestion": string }
-- "score": number (0-100 performance score)
-- "optimizations": array of strings`,
+const toolSchemas: Record<string, any> = {
+  docs: {
+    name: "return_docs_analysis",
+    description: "Return API documentation analysis",
+    parameters: {
+      type: "object",
+      properties: {
+        summary: { type: "string", description: "Brief overview of the API" },
+        endpoints: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              method: { type: "string", enum: ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+              path: { type: "string" },
+              description: { type: "string" },
+              params: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    name: { type: "string" },
+                    type: { type: "string" },
+                    required: { type: "boolean" },
+                  },
+                  required: ["name", "type", "required"],
+                },
+              },
+              response: { type: "string" },
+            },
+            required: ["method", "path", "description"],
+          },
+        },
+        openapi_snippet: { type: "string", description: "OpenAPI 3.1 YAML snippet for the first few endpoints" },
+      },
+      required: ["summary", "endpoints", "openapi_snippet"],
+    },
+  },
+  tests: {
+    name: "return_tests_analysis",
+    description: "Return test suite analysis",
+    parameters: {
+      type: "object",
+      properties: {
+        coverage_estimate: { type: "string" },
+        tests: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              type: { type: "string", enum: ["unit", "integration", "contract"] },
+              description: { type: "string" },
+              code: { type: "string" },
+            },
+            required: ["name", "type", "description", "code"],
+          },
+        },
+        edge_cases: { type: "array", items: { type: "string" } },
+      },
+      required: ["coverage_estimate", "tests", "edge_cases"],
+    },
+  },
+  mock: {
+    name: "return_mock_analysis",
+    description: "Return mock server analysis",
+    parameters: {
+      type: "object",
+      properties: {
+        summary: { type: "string" },
+        endpoints: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              method: { type: "string" },
+              path: { type: "string" },
+              status: { type: "number" },
+              mock_response: { type: "object" },
+            },
+            required: ["method", "path", "status", "mock_response"],
+          },
+        },
+        setup_code: { type: "string" },
+      },
+      required: ["summary", "endpoints", "setup_code"],
+    },
+  },
+  security: {
+    name: "return_security_analysis",
+    description: "Return security analysis",
+    parameters: {
+      type: "object",
+      properties: {
+        score: { type: "number", description: "Security score 0-100" },
+        vulnerabilities: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              severity: { type: "string", enum: ["critical", "high", "medium", "low"] },
+              type: { type: "string" },
+              description: { type: "string" },
+              location: { type: "string" },
+              fix: { type: "string" },
+            },
+            required: ["severity", "type", "description", "fix"],
+          },
+        },
+        recommendations: { type: "array", items: { type: "string" } },
+      },
+      required: ["score", "vulnerabilities", "recommendations"],
+    },
+  },
+  breaking: {
+    name: "return_breaking_analysis",
+    description: "Return breaking changes analysis",
+    parameters: {
+      type: "object",
+      properties: {
+        summary: { type: "string" },
+        changes: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              type: { type: "string", enum: ["removed", "modified", "added"] },
+              breaking: { type: "boolean" },
+              description: { type: "string" },
+              impact: { type: "string" },
+            },
+            required: ["type", "breaking", "description", "impact"],
+          },
+        },
+        migration_guide: { type: "string" },
+      },
+      required: ["summary", "changes"],
+    },
+  },
+  perf: {
+    name: "return_perf_analysis",
+    description: "Return performance analysis",
+    parameters: {
+      type: "object",
+      properties: {
+        score: { type: "number", description: "Performance score 0-100" },
+        issues: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              severity: { type: "string", enum: ["critical", "high", "medium", "low"] },
+              description: { type: "string" },
+              location: { type: "string" },
+              suggestion: { type: "string" },
+            },
+            required: ["severity", "description", "suggestion"],
+          },
+        },
+        optimizations: { type: "array", items: { type: "string" } },
+      },
+      required: ["score", "issues", "optimizations"],
+    },
+  },
 };
 
 serve(async (req) => {
@@ -57,7 +194,8 @@ serve(async (req) => {
     }
 
     const systemPrompt = systemPrompts[analysisType];
-    if (!systemPrompt) {
+    const toolSchema = toolSchemas[analysisType];
+    if (!systemPrompt || !toolSchema) {
       return new Response(JSON.stringify({ error: "Invalid analysis type" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -76,29 +214,16 @@ serve(async (req) => {
       body: JSON.stringify({
         model: "google/gemini-3-flash-preview",
         messages: [
-          { role: "system", content: systemPrompt + "\n\nIMPORTANT: Return ONLY valid JSON, no markdown or code fences." },
-          { role: "user", content: `Analyze this code:\n\n${code}` },
+          { role: "system", content: systemPrompt },
+          { role: "user", content: `Analyze this code thoroughly and return comprehensive results:\n\n${code}` },
         ],
         tools: [
           {
             type: "function",
-            function: {
-              name: "return_analysis",
-              description: "Return the analysis result as structured JSON",
-              parameters: {
-                type: "object",
-                properties: {
-                  result: {
-                    type: "object",
-                    description: "The full analysis result object",
-                  },
-                },
-                required: ["result"],
-              },
-            },
+            function: toolSchema,
           },
         ],
-        tool_choice: { type: "function", function: { name: "return_analysis" } },
+        tool_choice: { type: "function", function: { name: toolSchema.name } },
       }),
     });
 
@@ -124,24 +249,17 @@ serve(async (req) => {
     }
 
     const data = await response.json();
-    console.log("AI response:", JSON.stringify(data).slice(0, 2000));
     let result;
 
-    // Extract from tool call
     const toolCall = data.choices?.[0]?.message?.tool_calls?.[0];
     if (toolCall?.function?.arguments) {
       try {
-        const parsed = JSON.parse(toolCall.function.arguments);
-        result = parsed.result || parsed;
-        console.log("Extracted from tool call");
+        result = JSON.parse(toolCall.function.arguments);
       } catch {
         result = { raw: toolCall.function.arguments };
-        console.log("Failed to parse tool call args");
       }
     } else {
-      // Fallback: parse content
       const content = data.choices?.[0]?.message?.content || "";
-      console.log("No tool call, content length:", content.length);
       try {
         result = JSON.parse(content.replace(/```json?\n?/g, "").replace(/```/g, "").trim());
       } catch {
